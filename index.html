@@ -100,7 +100,7 @@
     }
     .toast.show { opacity: 1; }
 
-    /* Compact Bottom Console (all controls close together) */
+    /* Compact Bottom Console */
     .console {
       position: relative; z-index: 20; margin: auto 10px 12px 10px;
       max-width: 700px; width: calc(100% - 20px); align-self: center;
@@ -187,7 +187,7 @@
     <div class="drawer" id="drawer">
       <div class="drawer-item">
         <strong id="lblSetting">Setting</strong>
-        <small id="lblVol">دەنگ: <span id="volPct">80%</span></small>
+        <small><span id="lblVolText">دەنگ</span>: <span id="volPct">80%</span></small>
         <input type="range" id="volSlider" min="0" max="100" value="80" />
       </div>
       <div class="drawer-item">
@@ -203,14 +203,14 @@
         <div class="center">
           <div style="font-size:13px;font-weight:800"><span id="rpmVal">0</span> <span class="sub">RPM</span></div>
           <div class="track"><div class="fill-rpm" id="rpmBar"></div></div>
-          <div class="sub" id="engInfo">I4 · 168 HP</div>
+          <div class="sub" id="engInfo">V8 · 600 HP</div>
         </div>
         <div class="center">
           <div class="spd" id="spdVal">0</div>
-          <div class="sub">KM/H · MAX <span id="maxVal">195</span></div>
+          <div class="sub">KM/H · MAX <span id="maxVal">305</span></div>
         </div>
         <div class="center">
-          <div style="font-size:13px;font-weight:800"><span id="fuelVal">50</span> <span class="sub">L</span></div>
+          <div style="font-size:13px;font-weight:800"><span id="fuelVal">68</span> <span class="sub">L</span></div>
           <div class="track"><div class="fill-fuel" id="fuelBar"></div></div>
           <div class="sub" id="statusLbl">OFF</div>
         </div>
@@ -230,13 +230,13 @@
         </button>
 
         <button class="pedal brk" id="brakeBtn">
-          <span id="lblBrake">BRAKE</span>
+          <span id="lblBrake">برێک</span>
           <small id="brkPct">0%</small>
           <div class="bar" id="brkBar"></div>
         </button>
 
         <button class="pedal gas" id="gasBtn">
-          <span id="lblGas">GAS</span>
+          <span id="lblGas">بەنزین</span>
           <small id="gasPct">0%</small>
           <div class="bar" id="gasBar"></div>
         </button>
@@ -249,7 +249,7 @@
           <button class="mbtn" id="steerL">◀</button>
           <button class="mbtn" id="steerR">▶</button>
         </div>
-        <div class="sub" id="carTitle">Toyota Corolla GLI 2025</div>
+        <div class="sub" id="carTitle">BMW M5 F90</div>
       </div>
     </div>
   </div>
@@ -268,10 +268,10 @@
   ];
 
   const I18N = {
-    badini: { setting: 'Setting', brake: 'برێک', gas: 'بەنزین', off: 'کوژایە', starting: 'دەنگێ مەکینێ...', ready: 'ئیش کر', needBrake: 'برێکێ بگرە و POWER بدە', volLabel: 'دەنگ' },
-    sorani: { setting: 'Setting', brake: 'برێک', gas: 'بەنزین', off: 'کوژاوە', starting: 'دەنگی مەکینە...', ready: 'کارایە', needBrake: 'برێک بگرە و POWER دابگرە', volLabel: 'دەنگ' },
-    ar:     { setting: 'Setting', brake: 'فرامل', gas: 'بنزين', off: 'متوقف', starting: 'تشغيل المحرك...', ready: 'جاهز', needBrake: 'اضغط الفرامل ثم POWER', volLabel: 'الصوت' },
-    en:     { setting: 'Setting', brake: 'BRAKE', gas: 'GAS', off: 'OFF', starting: 'STARTING...', ready: 'READY', needBrake: 'Hold BRAKE + press POWER', volLabel: 'Volume' }
+    badini: { setting: 'Setting', brake: 'برێک', gas: 'بەنزین', off: 'کوژایە', starting: 'دەنگێ مەکینێ...', needBrake: 'برێکێ بگرە و POWER بدە', volText: 'دەنگ' },
+    sorani: { setting: 'Setting', brake: 'برێک', gas: 'بەنزین', off: 'کوژاوە', starting: 'دەنگی مەکینە...', needBrake: 'برێک بگرە و POWER دابگرە', volText: 'دەنگ' },
+    ar:     { setting: 'Setting', brake: 'فرامل', gas: 'بنزين', off: 'متوقف', starting: 'تشغيل المحرك...', needBrake: 'اضغط الفرامل ثم POWER', volText: 'الصوت' },
+    en:     { setting: 'Setting', brake: 'BRAKE', gas: 'GAS', off: 'OFF', starting: 'STARTING...', needBrake: 'Hold BRAKE + press POWER', volText: 'Volume' }
   };
 
   let lang = 'badini';
@@ -293,6 +293,7 @@
       $('lblSetting').textContent = t.setting;
       $('lblBrake').textContent = t.brake;
       $('lblGas').textContent = t.gas;
+      $('lblVolText').textContent = t.volText;
       $('langGate').style.display = 'none';
       $('loader').classList.add('show');
 
@@ -314,12 +315,15 @@
     };
   });
 
+  // Audio
+  let actx = null, master = null, osc1 = null, osc2 = null, subOsc = null, filter = null, engGain = null, roadGain = null, mp3El = null;
+
   // Menu drawer
   $('menuBtn').onclick = () => $('drawer').classList.toggle('open');
   $('volSlider').oninput = e => {
     st.volume = (+e.target.value) / 100;
     $('volPct').textContent = e.target.value + '%';
-    if (master) master.gain.setTargetAtTime(st.volume, actx.currentTime, 0.05);
+    if (master && actx) master.gain.setTargetAtTime(st.volume, actx.currentTime, 0.05);
     if (mp3El) mp3El.volume = st.volume;
   };
 
@@ -361,8 +365,6 @@
     $('statusLbl').textContent = st.starting ? t.starting : (st.power ? `${st.gear} · ${st.mode}` : t.off);
   }
 
-  // Audio
-  let actx, master, osc1, osc2, subOsc, filter, engGain, roadGain, mp3El = null;
   function initAudio() {
     if (actx) return;
     const AC = window.AudioContext || window.webkitAudioContext;
@@ -393,7 +395,7 @@
     });
   }
 
-  // Power button: hold BRAKE -> 2.5s cranking sound -> engine ON
+  // Power button: hold BRAKE -> ~2.5s cranking sound -> engine ON
   $('powerBtn').onclick = () => {
     initAudio(); if (actx.state === 'suspended') actx.resume();
     if (st.power || st.starting) {
@@ -452,7 +454,7 @@
     const dir = (st.holdR || keys.has('d') || keys.has('arrowright')) - (st.holdL || keys.has('a') || keys.has('arrowleft'));
     st.steer = dir ? Math.max(-35, Math.min(35, st.steer + dir * 85 * dt)) : st.steer * Math.max(0, 1 - dt * 8);
 
-    // 2-3s cranking before engine starts
+    // 2.5s cranking before engine starts
     if (st.starting) {
       st.startTimer -= dt;
       st.rpm = 380 + Math.sin(now * 0.04) * 140;
@@ -464,14 +466,14 @@
     } else if (st.power && st.fuel > 0) {
       const c = st.car;
       const baseAccel = 100 / c.t0100;
-      const modeMul = st.mode === 'SPORT' ? 1.15 : 0.92;
+      const modeMul = st.mode === 'SPORT' ? 1.22 : 0.98;
       if (st.gear === 'D' || st.gear === 'R') {
         const sgn = st.gear === 'D' ? 1 : -1;
         const maxS = st.gear === 'D' ? c.maxSpeed : 45;
         const ratio = Math.min(1, Math.abs(st.speed) / maxS);
-        const pull = baseAccel * modeMul * (1 - ratio * 0.88) * (st.gas / 100) * sgn;
-        const brkF = (st.brake / 100) * 62 * Math.sign(st.speed || sgn);
-        st.speed += (pull - brkF - st.speed * 0.11) * dt;
+        const pull = baseAccel * modeMul * (1 - ratio * 0.65) * (st.gas / 100) * sgn;
+        const brkF = (st.brake / 100) * 65 * Math.sign(st.speed || sgn);
+        st.speed += (pull - brkF - st.speed * 0.1) * dt;
         if (Math.abs(st.speed) < 0.25 && st.gas < 5) st.speed = 0;
         st.speed = Math.max(-45, Math.min(maxS, st.speed));
       } else {
@@ -479,7 +481,9 @@
         if (Math.abs(st.speed) < 0.25) st.speed = 0;
       }
       const idle = st.mode === 'SPORT' ? 1050 : 820;
-      const tRpm = (st.gear === 'P' || st.gear === 'N') ? idle + (st.gas / 100) * (c.redline - idle) : idle + (Math.abs(st.speed) / c.maxSpeed) * (c.redline - idle) * 0.88 + (st.gas / 100) * 650;
+      const tRpm = (st.gear === 'P' || st.gear === 'N')
+        ? idle + (st.gas / 100) * (c.redline - idle)
+        : idle + (Math.abs(st.speed) / c.maxSpeed) * (c.redline - idle) * 0.88 + (st.gas / 100) * 1100;
       st.rpm += (Math.min(c.redline, tRpm) - st.rpm) * Math.min(1, dt * 7);
       st.fuel = Math.max(0, st.fuel - (0.002 + (st.gas / 100) * 0.016) * dt);
     } else {

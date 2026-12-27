@@ -3,964 +3,559 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Speed Cars Simulator — Full Edition</title>
+  <title>Real Car Simulator — Speed Cars</title>
   <style>
     :root {
-      --bg: #0b0d10;
-      --panel: #14181f;
-      --panel-2: #1c222c;
-      --text: #eef2f7;
-      --muted: #9aa6b8;
+      --bg: #07090d;
+      --panel: rgba(15, 20, 28, 0.92);
+      --border: rgba(255, 255, 255, 0.14);
+      --text: #f1f5f9;
+      --muted: #94a3b8;
       --accent: #3b82f6;
-      --sport: #ef4444;
-      --eco: #22c55e;
-      --warn: #f59e0b;
-      --border: #2b3445;
+      --danger: #ef4444;
+      --ok: #22c55e;
     }
-    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-    body {
-      margin: 0;
-      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
-      background: radial-gradient(circle at top, #151b26 0%, var(--bg) 65%);
-      color: var(--text);
-      min-height: 100vh;
-      padding: 10px;
-      user-select: none;
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%;
+      background: var(--bg); color: var(--text);
+      font-family: system-ui, -apple-system, sans-serif;
+      overflow: hidden;
     }
-    .app { max-width: 1120px; margin: 0 auto; display: grid; gap: 10px; }
 
-    /* Top Toolbar */
+    .app { position: relative; width: 100vw; height: 100vh; display: flex; flex-direction: column; }
+    canvas#road { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+
+    /* Top Car Selector Bar */
     .topbar {
-      display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: space-between;
-      background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 8px 10px;
+      position: relative; z-index: 10;
+      display: flex; align-items: center; gap: 8px; padding: 10px 12px;
+      background: linear-gradient(to bottom, rgba(5,7,10,0.9), rgba(5,7,10,0));
+      overflow-x: auto;
     }
-    .tool-group { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-    button, select, input[type="text"], input[type="number"] {
-      background: var(--panel-2); color: var(--text); border: 1px solid var(--border);
-      border-radius: 10px; padding: 7px 10px; font-size: 13px; font-weight: 600;
+    .car-btn {
+      display: flex; align-items: center; gap: 6px; padding: 7px 12px;
+      border-radius: 999px; border: 1px solid var(--border);
+      background: rgba(20, 26, 36, 0.85); color: #e2e8f0;
+      font-size: 12px; font-weight: 700; white-space: nowrap; cursor: pointer;
     }
-    button, select { cursor: pointer; }
-    button.active { background: var(--accent); border-color: var(--accent); color: #fff; }
-    button.sport.active { background: var(--sport); border-color: var(--sport); }
-    button.eco.active { background: var(--eco); border-color: var(--eco); color: #06130a; }
-    button.power-on { background: #16a34a; border-color: #22c55e; color: #fff; }
-    button.btn-garage { background: #2563eb; border-color: #3b82f6; color: #fff; }
-    button.btn-danger { background: #7f1d1d; border-color: #ef4444; color: #fee2e2; }
-    .pill { font-size: 12px; color: var(--muted); padding: 4px 8px; border-radius: 999px; border: 1px solid var(--border); }
+    .car-btn.active { background: var(--accent); border-color: #93c5fd; color: #fff; }
+    .dot { width: 9px; height: 9px; border-radius: 50%; }
 
-    /* Quick Car Preview Bar */
-    .car-strip {
-      display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px;
+    /* Alert Toast */
+    .toast {
+      position: relative; z-index: 15; margin: 6px auto 0;
+      padding: 6px 14px; border-radius: 999px;
+      background: rgba(239, 68, 68, 0.92); color: #fff;
+      font-size: 12px; font-weight: 800; opacity: 0; transition: opacity 0.2s;
+      pointer-events: none;
     }
-    .car-card {
-      min-width: 175px; background: var(--panel); border: 1px solid var(--border);
-      border-radius: 12px; padding: 8px 10px; cursor: pointer; display: grid; gap: 4px;
-      flex-shrink: 0; transition: border-color 0.15s;
-    }
-    .car-card.active { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
-    .car-card-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
-    .car-dot { width: 12px; height: 12px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.4); flex-shrink: 0; }
-    .car-card small { color: var(--muted); font-size: 11px; }
+    .toast.show { opacity: 1; }
 
-    /* Viewport */
-    .stage {
-      position: relative; border-radius: 18px; overflow: hidden;
-      border: 1px solid var(--border); background: #07090d; min-height: 310px;
+    /* Unified Compact Bottom Console (All controls close together!) */
+    .console {
+      position: relative; z-index: 10; margin: auto 10px 12px 10px;
+      background: var(--panel); backdrop-filter: blur(14px);
+      border: 1px solid var(--border); border-radius: 22px;
+      padding: 12px; display: grid; gap: 10px;
+      max-width: 720px; width: calc(100% - 20px); align-self: center;
+      box-shadow: 0 12px 40px rgba(0,0,0,0.65);
     }
-    canvas#road { width: 100%; height: 320px; display: block; }
-    .hud-top {
-      position: absolute; top: 10px; left: 10px; right: 10px;
-      display: flex; justify-content: space-between; align-items: flex-start; pointer-events: none; gap: 8px;
-    }
-    .badge {
-      background: rgba(12, 16, 22, 0.8); backdrop-filter: blur(8px);
-      border: 1px solid rgba(255,255,255,0.12); border-radius: 12px; padding: 8px 12px; font-size: 12px;
-    }
-    .warn-120 {
-      background: rgba(239, 68, 68, 0.92); color: #fff; font-weight: 800;
-      padding: 6px 12px; border-radius: 10px; display: none; animation: blink 0.6s infinite alternate;
-    }
-    @keyframes blink { from { opacity: 0.4; } to { opacity: 1; } }
 
-    /* Cockpit Controls */
-    .cockpit {
-      display: grid; grid-template-columns: 150px 1fr 1fr; gap: 10px;
-      background: var(--panel); border: 1px solid var(--border); border-radius: 16px; padding: 12px;
+    /* Row 1: Speed + RPM + Fuel + Mode */
+    .dash-row {
+      display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 10px;
+      background: rgba(8, 11, 16, 0.75); border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 16px; padding: 10px 14px;
     }
-    @media (max-width: 780px) { .cockpit { grid-template-columns: 1fr; } }
+    .gauge-box { display: flex; flex-direction: column; align-items: center; }
+    .spd-val { font-size: clamp(34px, 7vw, 48px); font-weight: 900; line-height: 1; letter-spacing: -1px; }
+    .lbl { font-size: 10px; font-weight: 700; color: var(--muted); letter-spacing: 1px; margin-top: 2px; }
+    .bar-track { width: 100%; height: 7px; background: #1e293b; border-radius: 999px; overflow: hidden; margin-top: 5px; }
+    .bar-fill { height: 100%; width: 0%; transition: width 0.05s linear; }
+    .rpm-fill { background: linear-gradient(90deg, #22c55e, #eab308, #ef4444); }
+    .fuel-fill { background: #38bdf8; }
 
-    .left-deck { display: grid; gap: 10px; align-content: start; }
+    /* Row 2: Gear + Power + Brake + Gas right next to each other */
+    .ctrl-row {
+      display: grid; grid-template-columns: 82px 76px 1fr 1fr; gap: 8px; align-items: stretch;
+    }
+    @media (max-width: 520px) {
+      .ctrl-row { grid-template-columns: 74px 66px 1fr 1fr; gap: 6px; }
+    }
+
+    .gear-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+    .g-btn {
+      border-radius: 9px; border: 1px solid #334155; background: #111827;
+      color: #cbd5e1; font-weight: 900; font-size: 14px; cursor: pointer;
+    }
+    .g-btn.active { background: #f8fafc; color: #0b0f17; border-color: #fff; }
+
     .power-btn {
-      height: 62px; border-radius: 14px; font-size: 14px; letter-spacing: 1px;
-      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      border-radius: 14px; border: 2px solid #475569; background: #141a24;
+      color: #e2e8f0; font-weight: 900; font-size: 11px; cursor: pointer;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
     }
-    .steer-box {
-      background: var(--panel-2); border: 1px solid var(--border); border-radius: 14px;
-      padding: 10px; display: grid; gap: 6px; justify-items: center;
-    }
-    .wheel {
-      width: 84px; height: 84px; border-radius: 50%; border: 8px solid #394458;
-      position: relative; transition: transform 0.06s linear;
-    }
-    .wheel::after {
-      content: ""; position: absolute; left: 10px; right: 10px; top: 50%; height: 7px;
-      background: #394458; transform: translateY(-50%); border-radius: 4px;
-    }
-    .horn-btn { width: 100%; padding: 8px; border-radius: 10px; }
+    .power-btn.on { border-color: var(--ok); color: #4ade80; box-shadow: 0 0 16px rgba(34,197,94,0.35); }
+    .power-btn small { font-size: 9px; opacity: 0.75; }
 
-    .gear-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 10px; }
-    .gear-btn { padding: 12px 0; font-size: 16px; font-weight: 800; }
-
-    .pedals { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; height: 175px; }
     .pedal {
       position: relative; border-radius: 14px; border: 1px solid var(--border);
-      background: #10141b; overflow: hidden; display: flex; flex-direction: column;
-      justify-content: space-between; padding: 12px; cursor: pointer; touch-action: none;
+      background: #10151f; color: #fff; font-weight: 900; font-size: 13px;
+      height: 76px; overflow: hidden; cursor: pointer; touch-action: none;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
     }
     .pedal .fill {
       position: absolute; left: 0; right: 0; bottom: 0; height: 0%;
-      transition: height 0.04s linear; pointer-events: none;
+      pointer-events: none; transition: height 0.04s linear;
     }
-    .pedal.brake .fill { background: rgba(239, 68, 68, 0.45); }
-    .pedal.accel .fill { background: rgba(59, 130, 246, 0.45); }
-    .pedal span { position: relative; z-index: 2; font-weight: 800; }
-    .pedal .pct { font-size: 22px; }
+    .pedal.brake .fill { background: rgba(239, 68, 68, 0.5); }
+    .pedal.gas .fill { background: rgba(59, 130, 246, 0.5); }
+    .pedal span { position: relative; z-index: 2; }
+    .pedal small { position: relative; z-index: 2; font-size: 11px; opacity: 0.85; margin-top: 2px; }
 
-    /* Cluster + Settings */
-    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-    @media (max-width: 860px) { .grid-2 { grid-template-columns: 1fr; } }
-    .card {
-      background: var(--panel); border: 1px solid var(--border); border-radius: 16px; padding: 14px;
+    /* Row 3: Quick actions */
+    .sub-row { display: flex; justify-content: space-between; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .mini-btn {
+      padding: 6px 11px; border-radius: 10px; border: 1px solid #334155;
+      background: #141c28; color: #e2e8f0; font-size: 11px; font-weight: 800; cursor: pointer;
     }
-    canvas#cluster { width: 100%; height: 220px; display: block; }
-
-    .settings-list { display: grid; gap: 10px; max-height: 460px; overflow-y: auto; padding-right: 4px; }
-    .row { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
-    .row label { font-size: 13px; color: var(--muted); }
-    input[type="range"] { width: 160px; accent-color: var(--accent); }
-    .chips { display: flex; gap: 6px; flex-wrap: wrap; }
-    .chip { padding: 5px 10px; font-size: 12px; border-radius: 8px; }
-    .section-title { font-size: 13px; font-weight: 800; color: var(--accent); margin-top: 6px; border-bottom: 1px solid var(--border); padding-bottom: 4px; }
-    .telemetry { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; color: #cbd5e1; white-space: pre-wrap; line-height: 1.5; }
-
-    /* Garage Editor Modal */
-    .modal-backdrop {
-      position: fixed; inset: 0; background: rgba(0,0,0,0.72); backdrop-filter: blur(4px);
-      display: none; align-items: center; justify-content: center; padding: 14px; z-index: 50;
-    }
-    .modal-backdrop.open { display: flex; }
-    .modal {
-      width: 100%; max-width: 520px; max-height: 90vh; overflow-y: auto;
-      background: var(--panel); border: 1px solid var(--border); border-radius: 16px; padding: 16px; display: grid; gap: 12px;
-    }
-    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-    .field { display: grid; gap: 4px; }
-    .field label { font-size: 12px; color: var(--muted); }
-    .field.full { grid-column: 1 / -1; }
+    .mini-btn.sport { background: #dc2626; border-color: #f87171; color: #fff; }
   </style>
 </head>
 <body>
 <div class="app">
-  <!-- Top Bar -->
-  <div class="topbar">
-    <div class="tool-group">
-      <button id="openGarageBtn" class="btn-garage">+ Edit / Add Cars</button>
-      <button id="viewBtn" class="active">View: Cockpit</button>
-      <button id="modeEco" class="eco">ECO</button>
-      <button id="modeNormal" class="active">NORMAL</button>
-      <button id="modeSport" class="sport">SPORT</button>
-    </div>
-    <div class="tool-group">
-      <button id="sigLeft">◀</button>
-      <button id="sigHazard">⚠</button>
-      <button id="sigRight">▶</button>
-      <button id="lightBtn">Lights: AUTO</button>
-      <button id="soundBtn">Sound: ON</button>
-      <span class="pill" id="clockPill">22:29</span>
-    </div>
-  </div>
+  <canvas id="road"></canvas>
 
-  <!-- Horizontal Car Strip (always visible!) -->
-  <div class="car-strip" id="carStrip"></div>
+  <!-- Cars List -->
+  <div class="topbar" id="carBar"></div>
 
-  <!-- Road / Cabin Canvas -->
-  <div class="stage">
-    <canvas id="road" width="1100" height="320"></canvas>
-    <div class="hud-top">
-      <div class="badge" id="carInfo">
-        <strong id="carTitle">Toyota Corolla GLI 2025</strong><br/>
-        <span id="carSub">E210 · 2.0 Dynamic Force · Direct Shift CVT</span>
+  <!-- Warning message -->
+  <div class="toast" id="toast">Hold BRAKE + press POWER to start!</div>
+
+  <!-- Compact All-in-One Console -->
+  <div class="console">
+    <div class="dash-row">
+      <div class="gauge-box">
+        <div style="font-size:13px;font-weight:800"><span id="rpmVal">0</span> <span style="color:var(--muted);font-size:10px">RPM</span></div>
+        <div class="bar-track"><div class="bar-fill rpm-fill" id="rpmBar"></div></div>
+        <div class="lbl" id="carEngineLbl">I4 · 168 HP</div>
       </div>
-      <div class="warn-120" id="warn120">⚠ 120 KM/H SPEED LIMIT</div>
-    </div>
-  </div>
 
-  <!-- Cockpit Controls -->
-  <div class="cockpit">
-    <div class="left-deck">
-      <button class="power-btn" id="powerBtn">POWER<small style="font-size:10px;opacity:.8">START / STOP</small></button>
-      <div class="steer-box">
-        <div class="wheel" id="wheel"></div>
-        <div style="font-size:12px;color:var(--muted)">Steering: <strong id="steerDeg">0°</strong></div>
-        <div style="display:flex;gap:6px;width:100%">
-          <button id="steerL" style="flex:1">◀</button>
-          <button id="steerR" style="flex:1">▶</button>
-        </div>
-        <button class="horn-btn" id="hornBtn">HORN</button>
+      <div class="gauge-box">
+        <div class="spd-val" id="spdVal">0</div>
+        <div class="lbl">KM/H · MAX <span id="maxSpdLbl">195</span></div>
+      </div>
+
+      <div class="gauge-box">
+        <div style="font-size:13px;font-weight:800"><span id="fuelVal">45</span> <span style="color:var(--muted);font-size:10px">L</span></div>
+        <div class="bar-track"><div class="bar-fill fuel-fill" id="fuelBar"></div></div>
+        <div class="lbl" id="statusLbl">ENGINE OFF</div>
       </div>
     </div>
 
-    <div>
-      <div class="gear-row">
-        <button class="gear-btn active" data-gear="P">P</button>
-        <button class="gear-btn" data-gear="R">R</button>
-        <button class="gear-btn" data-gear="N">N</button>
-        <button class="gear-btn" data-gear="D">D</button>
+    <div class="ctrl-row">
+      <div class="gear-grid">
+        <button class="g-btn active" data-g="P">P</button>
+        <button class="g-btn" data-g="R">R</button>
+        <button class="g-btn" data-g="N">N</button>
+        <button class="g-btn" data-g="D">D</button>
       </div>
-      <div class="pedals">
-        <div class="pedal brake" id="brakePedal">
-          <span>BRAKE</span>
-          <span class="pct" id="brakePct">0%</span>
-          <div class="fill" id="brakeFill"></div>
-        </div>
-        <div class="pedal accel" id="accelPedal">
-          <span>ACCEL</span>
-          <span class="pct" id="accelPct">0%</span>
-          <div class="fill" id="accelFill"></div>
-        </div>
-      </div>
-      <div style="margin-top:8px;font-size:12px;color:var(--muted)">
-        Keyboard: <strong>W/↑</strong> Accel · <strong>S/↓</strong> Brake · <strong>A/D</strong> Steer · <strong>H</strong> Horn · <strong>P/R/N/D</strong> Gear (Brake+Accel ≤ 100%)
-      </div>
+
+      <button class="power-btn" id="powerBtn">
+        <span>POWER</span>
+        <small id="powerSub">OFF</small>
+      </button>
+
+      <button class="pedal brake" id="brakeBtn">
+        <span>BRAKE</span>
+        <small id="brakePct">0%</small>
+        <div class="fill" id="brakeFill"></div>
+      </button>
+
+      <button class="pedal gas" id="gasBtn">
+        <span>GAS</span>
+        <small id="gasPct">0%</small>
+        <div class="fill" id="gasFill"></div>
+      </button>
     </div>
 
-    <div class="card" style="padding:10px">
-      <canvas id="cluster" width="460" height="220"></canvas>
-    </div>
-  </div>
-
-  <!-- Settings & Telemetry -->
-  <div class="grid-2">
-    <div class="card">
-      <div class="row" style="margin-bottom:8px">
-        <strong>Settings & Audio Mixer</strong>
-        <button id="resetBtn">Reset Defaults</button>
-      </div>
-      <div class="settings-list">
-        <div class="section-title">Tuning & Drivetrain</div>
-        <div class="row">
-          <label>ECU Tune</label>
-          <div class="chips" id="ecuChips">
-            <button class="chip active" data-ecu="1">Stock</button>
-            <button class="chip" data-ecu="1.06">Stage 1 (+6%)</button>
-            <button class="chip" data-ecu="1.11">Stage 2 (+11%)</button>
-          </div>
-        </div>
-        <div class="row">
-          <label>Turbo / Supercharger</label>
-          <select id="turboSelect">
-            <option value="0">None</option>
-            <option value="0.4">Kit 0.4 bar</option>
-            <option value="0.8" selected>Kit 0.8 bar + BOV</option>
-          </select>
-        </div>
-        <div class="row">
-          <label>120 km/h Chime (Gulf)</label>
-          <input type="checkbox" id="chime120" checked />
-        </div>
-        <div class="row">
-          <label>Speed Unit</label>
-          <select id="unitSelect">
-            <option value="kmh" selected>km/h</option>
-            <option value="mph">MPH</option>
-          </select>
-        </div>
-
-        <div class="section-title">Fuel & Thermal</div>
-        <div class="row">
-          <label>Fuel Level: <strong id="fuelVal">38 L</strong></label>
-          <input type="range" id="fuelSlider" min="0" max="50" value="38" />
-        </div>
-        <div class="row">
-          <label>Coolant Temp: <strong id="tempVal">90 °C</strong></label>
-          <input type="range" id="tempSlider" min="60" max="130" value="90" />
-        </div>
-
-        <div class="section-title">Time & Sound Mixer</div>
-        <div class="row">
-          <label>Time of Day: <strong id="timeVal">22:29</strong></label>
-          <input type="range" id="timeSlider" min="0" max="1439" value="1349" />
-        </div>
-        <div class="row">
-          <label>Master Volume: <strong id="volMasterVal">80%</strong></label>
-          <input type="range" id="volMaster" min="0" max="100" value="80" />
-        </div>
-        <div class="row">
-          <label>Engine Volume: <strong id="volEngineVal">90%</strong></label>
-          <input type="range" id="volEngine" min="0" max="100" value="90" />
-        </div>
-        <div class="row">
-          <label>Turbo / BOV Volume: <strong id="volTurboVal">75%</strong></label>
-          <input type="range" id="volTurbo" min="0" max="100" value="75" />
-        </div>
-        <div class="row">
-          <label>Road / Wind Volume: <strong id="volRoadVal">70%</strong></label>
-          <input type="range" id="volRoad" min="0" max="100" value="70" />
-        </div>
-      </div>
-    </div>
-
-    <div class="card">
-      <strong>Live Telemetry</strong>
-      <div class="telemetry" id="telemetryBox" style="margin-top:8px"></div>
-    </div>
-  </div>
-</div>
-
-<!-- Garage Editor Modal -->
-<div class="modal-backdrop" id="garageModal">
-  <div class="modal">
-    <div class="row">
-      <strong id="modalTitle">Edit / Add Car</strong>
-      <button id="closeGarageBtn">✕</button>
-    </div>
-    <div class="form-grid">
-      <div class="field full">
-        <label>Car Name</label>
-        <input type="text" id="fName" placeholder="e.g. Nissan Maxima 2017" />
-      </div>
-      <div class="field full">
-        <label>Subtitle / Engine Details</label>
-        <input type="text" id="fSub" placeholder="e.g. 3.5 V6 · Sport CVT" />
-      </div>
-      <div class="field">
-        <label>Max Speed (km/h)</label>
-        <input type="number" id="fMaxSpeed" min="100" max="420" value="240" />
-      </div>
-      <div class="field">
-        <label>Redline (RPM)</label>
-        <input type="number" id="fRedline" min="4000" max="9500" value="6800" />
-      </div>
-      <div class="field">
-        <label>Horsepower (HP)</label>
-        <input type="number" id="fPower" min="70" max="1500" value="168" />
-      </div>
-      <div class="field">
-        <label>Engine Sound Type</label>
-        <select id="fSoundType">
-          <option value="i4">4-Cylinder (Corolla / Altima)</option>
-          <option value="v6">V6 Sport (Camry / Maxima)</option>
-          <option value="v8">V8 Deep (Tahoe / Muscle)</option>
-        </select>
-      </div>
-      <div class="field full">
-        <label>Car Color</label>
-        <input type="color" id="fColor" value="#e2e8f0" style="width:100%;height:38px;padding:2px;cursor:pointer" />
-      </div>
-    </div>
-    <div class="row">
-      <button id="saveCarBtn" class="btn-garage">Save Car</button>
+    <div class="sub-row">
       <div style="display:flex;gap:6px">
-        <button id="newCarModeBtn">+ New Car</button>
-        <button id="deleteCarBtn" class="btn-danger">Delete</button>
+        <button class="mini-btn" id="modeBtn">NORMAL</button>
+        <button class="mini-btn" id="hornBtn">HORN</button>
+        <button class="mini-btn" id="steerL">◀</button>
+        <button class="mini-btn" id="steerR">▶</button>
       </div>
+      <div style="font-size:11px;color:var(--muted)" id="carNameLbl">Toyota Corolla GLI 2025</div>
     </div>
   </div>
 </div>
 
 <script>
 (() => {
-  const STORAGE_KEY = 'speed_cars_garage_v1';
-  const DEFAULT_CARS = [
-    { id: 'corolla', name: 'Toyota Corolla GLI 2025', sub: 'E210 · 2.0 Dynamic Force · CVT', maxSpeed: 240, redline: 6800, power: 168, soundType: 'i4', color: '#e2e8f0' },
-    { id: 'camry',   name: 'Toyota Camry XSE 2024',   sub: 'XV70 · 3.5 V6 · 8-Speed', maxSpeed: 260, redline: 7000, power: 301, soundType: 'v6', color: '#93c5fd' },
-    { id: 'tahoe',   name: 'Chevrolet Tahoe RST',     sub: 'T1XX · 5.3L V8 · 10-Speed', maxSpeed: 220, redline: 6200, power: 355, soundType: 'v8', color: '#fca5a5' },
-    { id: 'altima',  name: 'Nissan Altima SR',        sub: 'L34 · 2.0 VC-Turbo · CVT', maxSpeed: 250, redline: 6600, power: 248, soundType: 'i4', color: '#86efac' }
+  // =========================================================================
+  // 1) لیستا سیاران — هەر سیارەکێ تە بڤێت ل ڤێرێ زێدە بکە:
+  //    audioFile: ئەگەر تە دەنگەکێ MP3 د GitHub دا دانا ناڤێ وێ ل ڤێرێ بنڤیسە
+  // =========================================================================
+  const CARS = [
+    {
+      id: 'bmw_m5',
+      name: 'BMW M5 F90',
+      engine: '4.4L V8 Twin-Turbo',
+      hp: 600,
+      maxSpeed: 305,    // سرعەتا ڕاستەقینە یا BMW M5 (km/h)
+      accel0to100: 3.3, // 0 تا 100 km/h ب چرکە
+      redline: 7200,
+      fuelCap: 68,
+      soundType: 'v8',  // i4 | v6 | v8
+      color: '#3b82f6',
+      audioFile: ''     // نموونە: 'sounds/bmw_m5.mp3'
+    },
+    {
+      id: 'corolla_gli',
+      name: 'Toyota Corolla GLI 2025',
+      engine: '2.0L I4 CVT',
+      hp: 168,
+      maxSpeed: 195,
+      accel0to100: 9.2,
+      redline: 6600,
+      fuelCap: 50,
+      soundType: 'i4',
+      color: '#e2e8f0',
+      audioFile: ''
+    },
+    {
+      id: 'camry_v6',
+      name: 'Toyota Camry XSE V6',
+      engine: '3.5L V6',
+      hp: 301,
+      maxSpeed: 240,
+      accel0to100: 5.8,
+      redline: 6800,
+      fuelCap: 60,
+      soundType: 'v6',
+      color: '#60a5fa',
+      audioFile: ''
+    },
+    {
+      id: 'tahoe_v8',
+      name: 'Chevrolet Tahoe RST',
+      engine: '5.3L V8',
+      hp: 355,
+      maxSpeed: 190,
+      accel0to100: 7.5,
+      redline: 5800,
+      fuelCap: 91,
+      soundType: 'v8',
+      color: '#ef4444',
+      audioFile: ''
+    }
   ];
 
-  function loadCars() {
-    try {
-      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
-      if (Array.isArray(saved) && saved.length > 0) return saved;
-    } catch (_) {}
-    return JSON.parse(JSON.stringify(DEFAULT_CARS));
-  }
-  function saveCarsToDisk() {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(cars));
-  }
-
-  let cars = loadCars();
-  let editingId = null;
-
-  const state = {
-    carId: cars[0].id,
+  const st = {
+    car: CARS[0],
     power: false,
     gear: 'P',
     mode: 'NORMAL',
-    view: 'cockpit',
-    ecu: 1,
-    turboBar: 0.8,
-    chime120: true,
-    unit: 'kmh',
-    signal: 'off',
-    lights: 'auto',
     speed: 0,
     rpm: 0,
-    steer: 0,
-    accel: 0,
+    fuel: CARS[0].fuelCap,
+    gas: 0,
     brake: 0,
-    fuel: 38,
-    coolant: 90,
-    minutes: 22 * 60 + 29,
-    odometer: 10.0,
-    boost: 0,
-    roadOffset: 0,
-    blinkPhase: 0,
-    chimePlayed120: false,
-    vols: { master: 0.8, engine: 0.9, turbo: 0.75, road: 0.7 }
+    steer: 0,
+    roadY: 0,
+    holdBrake: false,
+    holdGas: false,
+    holdL: false,
+    holdR: false
   };
 
-  const getCurrentCar = () => cars.find(c => c.id === state.carId) || cars[0];
   const $ = id => document.getElementById(id);
+  const canvas = $('road'), ctx = canvas.getContext('2d');
+  const keys = new Set();
 
-  function renderCarStrip() {
-    const strip = $('carStrip');
-    strip.innerHTML = '';
-    cars.forEach(c => {
-      const card = document.createElement('div');
-      card.className = 'car-card' + (c.id === state.carId ? ' active' : '');
-      card.innerHTML = `
-        <div class="car-card-top">
-          <strong style="font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${c.name}</strong>
-          <span class="car-dot" style="background:${c.color}"></span>
-        </div>
-        <small>${c.power} HP · Max ${c.maxSpeed} km/h · ${c.soundType.toUpperCase()}</small>
-      `;
-      card.onclick = () => {
-        state.carId = c.id;
-        $('carTitle').textContent = c.name;
-        $('carSub').textContent = c.sub;
-        renderCarStrip();
-      };
-      strip.appendChild(card);
+  function resize() { canvas.width = window.innerWidth; canvas.height = window.innerHeight; }
+  window.addEventListener('resize', resize); resize();
+
+  let toastTimer = null;
+  function showToast(msg) {
+    const t = $('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove('show'), 2200);
+  }
+
+  // Render car buttons
+  function renderCars() {
+    const bar = $('carBar'); bar.innerHTML = '';
+    CARS.forEach(c => {
+      const b = document.createElement('button');
+      b.className = 'car-btn' + (c.id === st.car.id ? ' active' : '');
+      b.innerHTML = `<span class="dot" style="background:${c.color}"></span>${c.name}`;
+      b.onclick = () => selectCar(c);
+      bar.appendChild(b);
     });
-    const cur = getCurrentCar();
-    $('carTitle').textContent = cur.name;
-    $('carSub').textContent = cur.sub;
+    updateCarUI();
   }
 
-  // Garage Modal logic
-  function fillModal(car) {
-    editingId = car ? car.id : null;
-    $('modalTitle').textContent = car ? `Edit Car: ${car.name}` : 'Add New Car';
-    $('fName').value = car ? car.name : '';
-    $('fSub').value = car ? car.sub : '';
-    $('fMaxSpeed').value = car ? car.maxSpeed : 250;
-    $('fRedline').value = car ? car.redline : 6800;
-    $('fPower').value = car ? car.power : 220;
-    $('fSoundType').value = car ? car.soundType : 'v6';
-    $('fColor').value = car ? car.color : '#38bdf8';
-    $('deleteCarBtn').style.display = car && cars.length > 1 ? 'inline-block' : 'none';
+  function selectCar(c) {
+    st.car = c;
+    st.power = false;
+    st.speed = 0;
+    st.rpm = 0;
+    st.gear = 'P';
+    st.fuel = c.fuelCap;
+    loadCarMp3(c.audioFile);
+    document.querySelectorAll('.g-btn').forEach(x => x.classList.toggle('active', x.dataset.g === 'P'));
+    renderCars();
   }
-  $('openGarageBtn').onclick = () => {
-    fillModal(getCurrentCar());
-    $('garageModal').classList.add('open');
-  };
-  $('closeGarageBtn').onclick = () => $('garageModal').classList.remove('open');
-  $('newCarModeBtn').onclick = () => fillModal(null);
 
-  $('saveCarBtn').onclick = () => {
-    const name = $('fName').value.trim();
-    if (!name) return alert('Please enter a car name.');
-    const obj = {
-      id: editingId || ('car_' + Date.now()),
-      name,
-      sub: $('fSub').value.trim() || 'Custom Build',
-      maxSpeed: Math.max(100, Math.min(420, +$('fMaxSpeed').value || 240)),
-      redline: Math.max(4000, Math.min(9500, +$('fRedline').value || 6800)),
-      power: Math.max(70, Math.min(1500, +$('fPower').value || 180)),
-      soundType: $('fSoundType').value,
-      color: $('fColor').value
-    };
-    if (editingId) {
-      const idx = cars.findIndex(c => c.id === editingId);
-      if (idx !== -1) cars[idx] = obj;
-    } else {
-      cars.push(obj);
+  function updateCarUI() {
+    $('carEngineLbl').textContent = `${st.car.soundType.toUpperCase()} · ${st.car.hp} HP`;
+    $('maxSpdLbl').textContent = st.car.maxSpeed;
+    $('carNameLbl').textContent = `${st.car.name} — ${st.car.engine}`;
+    $('powerBtn').classList.toggle('on', st.power);
+    $('powerSub').textContent = st.power ? 'READY' : 'OFF';
+    $('statusLbl').textContent = st.power ? `${st.gear} · ${st.mode}` : 'ENGINE OFF';
+  }
+
+  // Audio Engine (MP3 if provided, otherwise realistic synthesized engine)
+  let actx, master, osc1, osc2, subOsc, filter, engGain, roadGain, mp3El = null;
+
+  function loadCarMp3(src) {
+    if (mp3El) { mp3El.pause(); mp3El = null; }
+    if (src) {
+      mp3El = new Audio(src);
+      mp3El.loop = true;
+      mp3El.volume = 0.65;
     }
-    state.carId = obj.id;
-    saveCarsToDisk();
-    renderCarStrip();
-    $('garageModal').classList.remove('open');
-  };
-
-  $('deleteCarBtn').onclick = () => {
-    if (!editingId || cars.length <= 1) return;
-    cars = cars.filter(c => c.id !== editingId);
-    state.carId = cars[0].id;
-    saveCarsToDisk();
-    renderCarStrip();
-    $('garageModal').classList.remove('open');
-  };
-
-  // Multi-Layer Realistic Web Audio Engine
-  let audioCtx = null, masterGain = null;
-  let engOsc1 = null, engOsc2 = null, engSub = null, engFilter = null, engGain = null;
-  let turboOsc = null, turboGain = null;
-  let roadFilter = null, roadGain = null, windFilter = null, windGain = null;
+  }
 
   function initAudio() {
-    if (audioCtx) return;
-    const Ctx = window.AudioContext || window.webkitAudioContext;
-    audioCtx = new Ctx();
+    if (actx) return;
+    const AC = window.AudioContext || window.webkitAudioContext;
+    actx = new AC();
+    master = actx.createGain(); master.gain.value = 0.8; master.connect(actx.destination);
 
-    masterGain = audioCtx.createGain();
-    masterGain.gain.value = state.vols.master;
-    masterGain.connect(audioCtx.destination);
+    osc1 = actx.createOscillator(); osc2 = actx.createOscillator(); subOsc = actx.createOscillator();
+    osc1.type = 'sawtooth'; osc2.type = 'triangle'; subOsc.type = 'sine';
+    filter = actx.createBiquadFilter(); filter.type = 'lowpass'; filter.frequency.value = 320; filter.Q.value = 2.4;
+    engGain = actx.createGain(); engGain.gain.value = 0;
 
-    engOsc1 = audioCtx.createOscillator();
-    engOsc2 = audioCtx.createOscillator();
-    engSub  = audioCtx.createOscillator();
-    engOsc1.type = 'sawtooth';
-    engOsc2.type = 'triangle';
-    engSub.type  = 'sine';
+    osc1.connect(filter); osc2.connect(filter); subOsc.connect(filter);
+    filter.connect(engGain); engGain.connect(master);
+    osc1.start(); osc2.start(); subOsc.start();
 
-    const shaper = audioCtx.createWaveShaper();
-    const curve = new Float32Array(256);
-    for (let i = 0; i < 256; i++) {
-      const x = (i * 2) / 256 - 1;
-      curve[i] = Math.tanh(x * 2.2);
-    }
-    shaper.curve = curve;
-
-    engFilter = audioCtx.createBiquadFilter();
-    engFilter.type = 'lowpass';
-    engFilter.frequency.value = 380;
-    engFilter.Q.value = 2.4;
-
-    engGain = audioCtx.createGain();
-    engGain.gain.value = 0;
-
-    engOsc1.connect(shaper);
-    engOsc2.connect(shaper);
-    engSub.connect(engFilter);
-    shaper.connect(engFilter);
-    engFilter.connect(engGain);
-    engGain.connect(masterGain);
-
-    engOsc1.start(); engOsc2.start(); engSub.start();
-
-    // Turbo spool
-    turboOsc = audioCtx.createOscillator();
-    turboOsc.type = 'sine';
-    turboOsc.frequency.value = 1800;
-    turboGain = audioCtx.createGain();
-    turboGain.gain.value = 0;
-    turboOsc.connect(turboGain);
-    turboGain.connect(masterGain);
-    turboOsc.start();
-
-    // Noise buffer for road + wind
-    const bufLen = audioCtx.sampleRate * 2;
-    const buf = audioCtx.createBuffer(1, bufLen, audioCtx.sampleRate);
-    const ch = buf.getChannelData(0);
-    for (let i = 0; i < bufLen; i++) ch[i] = Math.random() * 2 - 1;
-
-    const rSrc = audioCtx.createBufferSource(); rSrc.buffer = buf; rSrc.loop = true;
-    roadFilter = audioCtx.createBiquadFilter(); roadFilter.type = 'bandpass'; roadFilter.frequency.value = 420; roadFilter.Q.value = 0.9;
-    roadGain = audioCtx.createGain(); roadGain.gain.value = 0;
-    rSrc.connect(roadFilter); roadFilter.connect(roadGain); roadGain.connect(masterGain); rSrc.start();
-
-    const wSrc = audioCtx.createBufferSource(); wSrc.buffer = buf; wSrc.loop = true;
-    windFilter = audioCtx.createBiquadFilter(); windFilter.type = 'highpass'; windFilter.frequency.value = 950;
-    windGain = audioCtx.createGain(); windGain.gain.value = 0;
-    wSrc.connect(windFilter); windFilter.connect(windGain); windGain.connect(masterGain); wSrc.start();
-  }
-
-  function triggerExhaustPulse(intensity = 0.16) {
-    if (!audioCtx || !state.power) return;
-    const now = audioCtx.currentTime;
-    const len = Math.floor(audioCtx.sampleRate * 0.045);
-    const buf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
-    const d = buf.getChannelData(0);
-    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (len * 0.35));
-    const src = audioCtx.createBufferSource(); src.buffer = buf;
-    const lp = audioCtx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = state.mode === 'SPORT' ? 920 : 520;
-    const g = audioCtx.createGain(); g.gain.value = intensity * state.vols.engine;
-    src.connect(lp); lp.connect(g); g.connect(masterGain); src.start(now);
+    // Road noise
+    const buf = actx.createBuffer(1, actx.sampleRate * 1.5, actx.sampleRate);
+    const d = buf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    const ns = actx.createBufferSource(); ns.buffer = buf; ns.loop = true;
+    const nf = actx.createBiquadFilter(); nf.type = 'bandpass'; nf.frequency.value = 500;
+    roadGain = actx.createGain(); roadGain.gain.value = 0;
+    ns.connect(nf); nf.connect(roadGain); roadGain.connect(master); ns.start();
   }
 
   function playHorn() {
-    if (!audioCtx) return;
-    const now = audioCtx.currentTime;
-    [410, 510].forEach(freq => {
-      const o = audioCtx.createOscillator(), g = audioCtx.createGain();
-      o.type = 'sawtooth'; o.frequency.setValueAtTime(freq, now);
-      g.gain.setValueAtTime(0.14 * state.vols.master, now);
-      g.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
-      o.connect(g); g.connect(audioCtx.destination); o.start(now); o.stop(now + 0.36);
+    initAudio();
+    if (actx.state === 'suspended') actx.resume();
+    [410, 510].forEach(f => {
+      const o = actx.createOscillator(), g = actx.createGain();
+      o.type = 'sawtooth'; o.frequency.value = f; g.gain.value = 0.14;
+      o.connect(g); g.connect(master); o.start(); o.stop(actx.currentTime + 0.3);
     });
   }
 
-  function playChime120() {
-    if (!audioCtx || !state.chime120) return;
-    const now = audioCtx.currentTime;
-    [1320, 1760].forEach((f, idx) => {
-      const o = audioCtx.createOscillator(), g = audioCtx.createGain();
-      o.type = 'sine'; o.frequency.setValueAtTime(f, now + idx * 0.12);
-      g.gain.setValueAtTime(0.12 * state.vols.master, now + idx * 0.12);
-      g.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.12 + 0.22);
-      o.connect(g); g.connect(audioCtx.destination); o.start(now + idx * 0.12); o.stop(now + idx * 0.12 + 0.24);
-    });
-  }
-
-  function playBOV() {
-    if (!audioCtx || state.turboBar <= 0 || state.boost < 0.35) return;
-    const now = audioCtx.currentTime;
-    const buf = audioCtx.createBuffer(1, audioCtx.sampleRate * 0.22, audioCtx.sampleRate);
-    const d = buf.getChannelData(0);
-    for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length);
-    const src = audioCtx.createBufferSource(); src.buffer = buf;
-    const hp = audioCtx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 2800;
-    const g = audioCtx.createGain(); g.gain.value = 0.22 * state.vols.master * state.vols.turbo;
-    src.connect(hp); hp.connect(g); g.connect(audioCtx.destination); src.start(now);
-  }
-
-  function updateAudioFrame(dt, car) {
-    if (!audioCtx || !engOsc1) return;
-    const now = audioCtx.currentTime;
-    masterGain.gain.setTargetAtTime(state.vols.master, now, 0.05);
-    if (!state.power) {
-      engGain.gain.setTargetAtTime(0, now, 0.08);
-      turboGain.gain.setTargetAtTime(0, now, 0.08);
-      roadGain.gain.setTargetAtTime(0, now, 0.12);
-      windGain.gain.setTargetAtTime(0, now, 0.12);
-      return;
-    }
-    const rpmNorm = Math.max(0, Math.min(1.15, state.rpm / Math.max(4000, car.redline)));
-    const load = state.accel / 100;
-    const carMult = car.soundType === 'v8' ? 0.72 : car.soundType === 'v6' ? 0.92 : 1.08;
-    const baseHz = (24 + rpmNorm * 145) * carMult;
-    engOsc1.frequency.setTargetAtTime(baseHz, now, 0.04);
-    engOsc2.frequency.setTargetAtTime(baseHz * 2.01, now, 0.04);
-    engSub.frequency.setTargetAtTime(baseHz * 0.5, now, 0.04);
-
-    const cutoff = 260 + rpmNorm * 2300 + load * 1200 + (state.mode === 'SPORT' ? 650 : 0);
-    engFilter.frequency.setTargetAtTime(cutoff, now, 0.06);
-    engGain.gain.setTargetAtTime((0.08 + load * 0.22) * state.vols.engine, now, 0.06);
-
-    const spool = state.turboBar > 0 ? Math.max(0, (state.boost / Math.max(0.1, state.turboBar)) - 0.15) : 0;
-    turboOsc.frequency.setTargetAtTime(1400 + rpmNorm * 3600 + spool * 1400, now, 0.07);
-    turboGain.gain.setTargetAtTime(spool * 0.045 * state.vols.turbo, now, 0.08);
-
-    const spdNorm = Math.min(1, Math.abs(state.speed) / 220);
-    roadFilter.frequency.setTargetAtTime(320 + spdNorm * 950, now, 0.1);
-    roadGain.gain.setTargetAtTime(spdNorm * 0.16 * state.vols.road, now, 0.1);
-    windFilter.frequency.setTargetAtTime(850 + spdNorm * 1400, now, 0.1);
-    windGain.gain.setTargetAtTime(Math.pow(spdNorm, 1.5) * 0.14 * state.vols.road, now, 0.12);
-
-    if (state.mode === 'SPORT' && state.rpm > car.redline * 0.55 && load < 0.08 && Math.random() < dt * 7) {
-      triggerExhaustPulse(0.28);
-    }
-  }
-
-  // Controls binding
-  const keys = new Set();
-  let pointerAccel = false, pointerBrake = false, pointerSteerL = false, pointerSteerR = false;
-  const roadCanvas = $('road'), rCtx = roadCanvas.getContext('2d');
-  const clusterCanvas = $('cluster'), cCtx = clusterCanvas.getContext('2d');
-
+  // Controls
   $('powerBtn').onclick = () => {
     initAudio();
-    if (audioCtx.state === 'suspended') audioCtx.resume();
-    state.power = !state.power;
-    $('powerBtn').classList.toggle('power-on', state.power);
-    if (!state.power) { state.rpm = 0; state.accel = 0; state.boost = 0; }
-  };
-  $('soundBtn').onclick = () => {
-    initAudio();
-    if (audioCtx.state === 'suspended') audioCtx.resume();
-    const muted = state.vols.master === 0;
-    state.vols.master = muted ? 0.8 : 0;
-    $('volMaster').value = muted ? 80 : 0;
-    $('volMasterVal').textContent = (muted ? 80 : 0) + '%';
-    $('soundBtn').textContent = muted ? 'Sound: ON' : 'Sound: OFF';
-  };
-  $('hornBtn').onclick = () => { initAudio(); playHorn(); };
-  $('viewBtn').onclick = () => {
-    state.view = state.view === 'cockpit' ? 'road' : 'cockpit';
-    $('viewBtn').textContent = 'View: ' + (state.view === 'cockpit' ? 'Cockpit' : 'Road');
+    if (actx.state === 'suspended') actx.resume();
+
+    if (st.power) {
+      // Turn off anytime in P or stopped
+      st.power = false;
+      st.rpm = 0;
+      if (mp3El) mp3El.pause();
+      updateCarUI();
+      return;
+    }
+
+    // REALISTIC RULE: Must hold BRAKE to start engine!
+    const brakeActive = st.holdBrake || st.brake > 35 || keys.has('s') || keys.has('arrowdown');
+    if (!brakeActive) {
+      showToast('Hold BRAKE + press POWER to start!');
+      return;
+    }
+    st.power = true;
+    if (mp3El) mp3El.play().catch(() => {});
+    updateCarUI();
   };
 
-  function setMode(m) {
-    state.mode = m;
-    ['eco','normal','sport'].forEach(k => $('mode' + k[0].toUpperCase() + k.slice(1)).classList.toggle('active', k.toUpperCase() === m));
-  }
-  $('modeEco').onclick = () => setMode('ECO');
-  $('modeNormal').onclick = () => setMode('NORMAL');
-  $('modeSport').onclick = () => setMode('SPORT');
+  $('modeBtn').onclick = () => {
+    st.mode = st.mode === 'NORMAL' ? 'SPORT' : 'NORMAL';
+    $('modeBtn').textContent = st.mode;
+    $('modeBtn').classList.toggle('sport', st.mode === 'SPORT');
+    updateCarUI();
+  };
 
-  document.querySelectorAll('.gear-btn').forEach(btn => {
-    btn.onclick = () => {
-      state.gear = btn.dataset.gear;
-      document.querySelectorAll('.gear-btn').forEach(b => b.classList.toggle('active', b === btn));
+  $('hornBtn').onclick = playHorn;
+
+  document.querySelectorAll('.g-btn').forEach(b => {
+    b.onclick = () => {
+      if (!st.power && b.dataset.g !== 'P') {
+        showToast('Start engine first (Hold BRAKE + POWER)');
+        return;
+      }
+      st.gear = b.dataset.g;
+      document.querySelectorAll('.g-btn').forEach(x => x.classList.toggle('active', x === b));
+      updateCarUI();
     };
   });
 
-  $('sigLeft').onclick = () => state.signal = state.signal === 'left' ? 'off' : 'left';
-  $('sigRight').onclick = () => state.signal = state.signal === 'right' ? 'off' : 'right';
-  $('sigHazard').onclick = () => state.signal = state.signal === 'hazard' ? 'off' : 'hazard';
-  $('lightBtn').onclick = () => {
-    const order = ['auto', 'on', 'off'];
-    state.lights = order[(order.indexOf(state.lights) + 1) % order.length];
-    $('lightBtn').textContent = 'Lights: ' + state.lights.toUpperCase();
+  const bindHold = (id, prop) => {
+    const el = $(id);
+    el.addEventListener('pointerdown', e => { e.preventDefault(); st[prop] = true; });
+    window.addEventListener('pointerup', () => st[prop] = false);
+    window.addEventListener('pointercancel', () => st[prop] = false);
   };
-
-  const bindHold = (el, onChange) => {
-    const start = e => { e.preventDefault(); onChange(true); };
-    const end = () => onChange(false);
-    el.addEventListener('pointerdown', start);
-    window.addEventListener('pointerup', end);
-    window.addEventListener('pointercancel', end);
-  };
-  bindHold($('accelPedal'), v => pointerAccel = v);
-  bindHold($('brakePedal'), v => pointerBrake = v);
-  bindHold($('steerL'), v => pointerSteerL = v);
-  bindHold($('steerR'), v => pointerSteerR = v);
-
-  document.querySelectorAll('#ecuChips .chip').forEach(ch => {
-    ch.onclick = () => {
-      state.ecu = parseFloat(ch.dataset.ecu);
-      document.querySelectorAll('#ecuChips .chip').forEach(x => x.classList.toggle('active', x === ch));
-    };
-  });
-  $('turboSelect').onchange = e => state.turboBar = parseFloat(e.target.value);
-  $('chime120').onchange = e => state.chime120 = e.target.checked;
-  $('unitSelect').onchange = e => state.unit = e.target.value;
-  $('fuelSlider').oninput = e => { state.fuel = +e.target.value; $('fuelVal').textContent = state.fuel + ' L'; };
-  $('tempSlider').oninput = e => { state.coolant = +e.target.value; $('tempVal').textContent = state.coolant + ' °C'; };
-  $('timeSlider').oninput = e => { state.minutes = +e.target.value; updateClockText(); };
-
-  const bindVol = (id, key, labelId) => {
-    $(id).oninput = e => {
-      const v = +e.target.value;
-      state.vols[key] = v / 100;
-      $(labelId).textContent = v + '%';
-    };
-  };
-  bindVol('volMaster', 'master', 'volMasterVal');
-  bindVol('volEngine', 'engine', 'volEngineVal');
-  bindVol('volTurbo', 'turbo', 'volTurboVal');
-  bindVol('volRoad', 'road', 'volRoadVal');
-  $('resetBtn').onclick = () => { localStorage.removeItem(STORAGE_KEY); location.reload(); };
-
-  function updateClockText() {
-    const h = String(Math.floor(state.minutes / 60) % 24).padStart(2, '0');
-    const m = String(state.minutes % 60).padStart(2, '0');
-    $('clockPill').textContent = `${h}:${m}`;
-    $('timeVal').textContent = `${h}:${m}`;
-  }
-  updateClockText();
-  renderCarStrip();
+  bindHold('brakeBtn', 'holdBrake');
+  bindHold('gasBtn', 'holdGas');
+  bindHold('steerL', 'holdL');
+  bindHold('steerR', 'holdR');
 
   window.addEventListener('keydown', e => {
-    if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
-    const k = e.key.toLowerCase();
-    keys.add(k);
-    if (k === 'h') { initAudio(); playHorn(); }
+    const k = e.key.toLowerCase(); keys.add(k);
+    if (k === 'h') playHorn();
     if (['p','r','n','d'].includes(k)) {
-      state.gear = k.toUpperCase();
-      document.querySelectorAll('.gear-btn').forEach(b => b.classList.toggle('active', b.dataset.gear === state.gear));
+      if (!st.power && k !== 'p') return;
+      st.gear = k.toUpperCase();
+      document.querySelectorAll('.g-btn').forEach(x => x.classList.toggle('active', x.dataset.g === st.gear));
+      updateCarUI();
     }
   });
   window.addEventListener('keyup', e => keys.delete(e.key.toLowerCase()));
 
+  renderCars();
+
+  // Main Physics & Render Loop
   let last = performance.now();
-  function tick(now) {
+  function loop(now) {
     const dt = Math.min(0.05, (now - last) / 1000);
     last = now;
-    state.blinkPhase += dt * 3.2;
 
-    let wantAccel = (keys.has('w') || keys.has('arrowup') || pointerAccel) ? 100 : 0;
-    let wantBrake = (keys.has('s') || keys.has('arrowdown') || pointerBrake) ? 100 : 0;
-    if (wantAccel > 0 && wantBrake > 0) { wantAccel = 50; wantBrake = 50; }
-    const prevAccel = state.accel;
-    state.accel += (wantAccel - state.accel) * Math.min(1, dt * 12);
-    state.brake += (wantBrake - state.brake) * Math.min(1, dt * 14);
-    if (prevAccel > 55 && state.accel < 15) playBOV();
+    const wantBrake = (st.holdBrake || keys.has('s') || keys.has('arrowdown')) ? 100 : 0;
+    const wantGas = (st.holdGas || keys.has('w') || keys.has('arrowup')) ? 100 : 0;
+    st.brake += (wantBrake - st.brake) * Math.min(1, dt * 14);
+    st.gas += (wantGas - st.gas) * Math.min(1, dt * 12);
 
-    let steerDir = 0;
-    if (keys.has('a') || keys.has('arrowleft') || pointerSteerL) steerDir -= 1;
-    if (keys.has('d') || keys.has('arrowright') || pointerSteerR) steerDir += 1;
-    if (steerDir !== 0) state.steer = Math.max(-35, Math.min(35, state.steer + steerDir * 90 * dt));
-    else state.steer += (0 - state.steer) * Math.min(1, dt * 8);
+    const steerDir = (st.holdR || keys.has('d') || keys.has('arrowright')) - (st.holdL || keys.has('a') || keys.has('arrowleft'));
+    st.steer = steerDir ? Math.max(-35, Math.min(35, st.steer + steerDir * 85 * dt)) : st.steer * Math.max(0, 1 - dt * 8);
 
-    const car = getCurrentCar();
-    const modeMult = state.mode === 'SPORT' ? 1.35 : state.mode === 'ECO' ? 0.72 : 1.0;
-    const hpFactor = car.power / 180;
-    const perfMult = state.ecu * (1 + state.turboBar * 0.15) * modeMult * Math.sqrt(hpFactor);
+    const c = st.car;
+    // Realistic acceleration derived from car's real 0-100 km/h time
+    const baseAccel = 100 / c.accel0to100; // km/h per second
+    const modeMul = st.mode === 'SPORT' ? 1.15 : 0.92;
 
-    if (state.power) {
-      if (state.gear === 'D' || state.gear === 'R') {
-        const dir = state.gear === 'D' ? 1 : -1;
-        const driveForce = (state.accel / 100) * 65 * perfMult * dir;
-        const brakeForce = (state.brake / 100) * 115 * Math.sign(state.speed || dir);
-        const drag = state.speed * 0.25;
-        state.speed += (driveForce - brakeForce - drag) * dt;
-        const maxS = state.gear === 'D' ? car.maxSpeed : 55;
-        state.speed = Math.max(-55, Math.min(maxS, state.speed));
+    if (st.power && st.fuel > 0) {
+      if (st.gear === 'D' || st.gear === 'R') {
+        const sgn = st.gear === 'D' ? 1 : -1;
+        const maxS = st.gear === 'D' ? c.maxSpeed : 45;
+        // Speed tapers realistically as it approaches maxSpeed
+        const speedRatio = Math.min(1, Math.abs(st.speed) / maxS);
+        const pull = baseAccel * modeMul * (1 - speedRatio * 0.88) * (st.gas / 100) * sgn;
+        const brakeDecel = (st.brake / 100) * 62 * Math.sign(st.speed || sgn);
+        const drag = st.speed * 0.11;
+
+        st.speed += (pull - brakeDecel - drag) * dt;
+        if (Math.abs(st.speed) < 0.25 && st.gas < 5) st.speed = 0;
+        st.speed = Math.max(-45, Math.min(maxS, st.speed));
       } else {
-        state.speed += (-state.speed * 1.8 - (state.brake / 100) * 90 * Math.sign(state.speed)) * dt;
-        if (Math.abs(state.speed) < 0.4) state.speed = 0;
+        st.speed += (-st.speed * 1.6 - (st.brake / 100) * 55 * Math.sign(st.speed)) * dt;
+        if (Math.abs(st.speed) < 0.25) st.speed = 0;
       }
 
-      const idleRpm = state.mode === 'SPORT' ? 1150 : 850;
-      const targetRpm = state.gear === 'N' || state.gear === 'P'
-        ? idleRpm + (state.accel / 100) * (car.redline - idleRpm)
-        : idleRpm + Math.min(1, Math.abs(state.speed) / car.maxSpeed) * (car.redline - idleRpm) * (0.7 + state.accel / 250);
-      state.rpm += (targetRpm - state.rpm) * Math.min(1, dt * 8);
+      // Realistic RPM
+      const idle = st.mode === 'SPORT' ? 1050 : 800;
+      const targetRpm = (st.gear === 'P' || st.gear === 'N')
+        ? idle + (st.gas / 100) * (c.redline - idle)
+        : idle + (Math.abs(st.speed) / c.maxSpeed) * (c.redline - idle) * 0.88 + (st.gas / 100) * 700;
+      st.rpm += (Math.min(c.redline, targetRpm) - st.rpm) * Math.min(1, dt * 7);
 
-      const targetBoost = (state.accel / 100) * state.turboBar * (state.mode === 'SPORT' ? 1.25 : 0.9);
-      state.boost += (targetBoost - state.boost) * Math.min(1, dt * 6);
-      state.fuel = Math.max(0, state.fuel - (state.accel / 100) * 0.015 * modeMult * dt);
-      const targetTemp = 88 + (state.accel / 100) * 22 + (state.mode === 'SPORT' ? 8 : 0);
-      state.coolant += (targetTemp - state.coolant) * Math.min(1, dt * 0.35);
-      state.odometer += (Math.abs(state.speed) / 3600) * dt;
+      // Fuel burn
+      st.fuel = Math.max(0, st.fuel - (0.002 + (st.gas / 100) * 0.018 * (c.hp / 200)) * dt);
     } else {
-      state.speed += (-state.speed * 2.5) * dt;
-      state.rpm += (0 - state.rpm) * Math.min(1, dt * 10);
-      state.boost = 0;
+      st.speed *= Math.max(0, 1 - dt * 1.8);
+      if (Math.abs(st.speed) < 0.2) st.speed = 0;
+      st.rpm += (0 - st.rpm) * Math.min(1, dt * 8);
     }
 
-    if (state.speed >= 120 && !state.chimePlayed120) { playChime120(); state.chimePlayed120 = true; }
-    else if (state.speed < 115) { state.chimePlayed120 = false; }
-    $('warn120').style.display = state.speed >= 120 ? 'block' : 'none';
+    // Update UI
+    $('spdVal').textContent = Math.round(Math.abs(st.speed));
+    $('rpmVal').textContent = Math.round(st.rpm);
+    $('rpmBar').style.width = Math.min(100, (st.rpm / c.redline) * 100) + '%';
+    $('fuelVal').textContent = st.fuel.toFixed(1);
+    $('fuelBar').style.width = Math.min(100, (st.fuel / c.fuelCap) * 100) + '%';
+    $('brakePct').textContent = Math.round(st.brake) + '%';
+    $('brakeFill').style.height = st.brake + '%';
+    $('gasPct').textContent = Math.round(st.gas) + '%';
+    $('gasFill').style.height = st.gas + '%';
 
-    $('brakePct').textContent = Math.round(state.brake) + '%';
-    $('accelPct').textContent = Math.round(state.accel) + '%';
-    $('brakeFill').style.height = state.brake + '%';
-    $('accelFill').style.height = state.accel + '%';
-    $('wheel').style.transform = `rotate(${state.steer * 2.2}deg)`;
-    $('steerDeg').textContent = Math.round(state.steer) + '°';
-
-    updateAudioFrame(dt, car);
-    drawRoad(dt, car);
-    drawCluster(car);
-    drawTelemetry(car);
-    requestAnimationFrame(tick);
-  }
-
-  function drawRoad(dt, car) {
-    const w = roadCanvas.width, h = roadCanvas.height;
-    const isNight = state.lights === 'on' || (state.lights === 'auto' && (state.minutes < 360 || state.minutes > 1140));
-    rCtx.fillStyle = isNight ? '#070a12' : '#38bdf8';
-    rCtx.fillRect(0, 0, w, h * 0.45);
-    rCtx.fillStyle = isNight ? '#111622' : '#1f2937';
-    rCtx.fillRect(0, h * 0.45, w, h * 0.55);
-
-    const horizon = h * 0.45;
-    rCtx.fillStyle = isNight ? '#171c26' : '#334155';
-    rCtx.beginPath();
-    rCtx.moveTo(w * 0.42, horizon); rCtx.lineTo(w * 0.58, horizon);
-    rCtx.lineTo(w * 0.96, h); rCtx.lineTo(w * 0.04, h);
-    rCtx.closePath(); rCtx.fill();
-
-    state.roadOffset = (state.roadOffset + state.speed * dt * 2.2) % 60;
-    rCtx.strokeStyle = '#f8fafc'; rCtx.lineWidth = 4;
-    for (let i = 0; i < 8; i++) {
-      const t = ((i * 60 + state.roadOffset) % 480) / 480;
-      const y = horizon + Math.pow(t, 1.7) * (h - horizon);
-      const x = w * 0.5 + (state.steer * 1.4) * (1 - t);
-      rCtx.beginPath(); rCtx.moveTo(x, y); rCtx.lineTo(x, y + 6 + t * 18); rCtx.stroke();
+    // Audio Modulation
+    if (actx && st.power && st.fuel > 0) {
+      const n = st.rpm / c.redline;
+      if (mp3El) {
+        mp3El.playbackRate = 0.75 + n * 1.15;
+        mp3El.volume = Math.min(1, 0.35 + (st.gas / 100) * 0.65);
+        engGain.gain.setTargetAtTime(0, actx.currentTime, 0.05);
+      } else {
+        const mul = c.soundType === 'v8' ? 0.68 : c.soundType === 'v6' ? 0.9 : 1.08;
+        const hz = (26 + n * 140) * mul;
+        osc1.frequency.setTargetAtTime(hz, actx.currentTime, 0.04);
+        osc2.frequency.setTargetAtTime(hz * 2.01, actx.currentTime, 0.04);
+        subOsc.frequency.setTargetAtTime(hz * 0.5, actx.currentTime, 0.04);
+        filter.frequency.setTargetAtTime(240 + n * 2100 + (st.mode === 'SPORT' ? 600 : 0), actx.currentTime, 0.06);
+        engGain.gain.setTargetAtTime(0.08 + (st.gas / 100) * 0.22, actx.currentTime, 0.06);
+      }
+      roadGain.gain.setTargetAtTime(Math.min(0.22, (Math.abs(st.speed) / 240) * 0.2), actx.currentTime, 0.1);
+    } else if (actx && engGain) {
+      engGain.gain.setTargetAtTime(0, actx.currentTime, 0.08);
+      roadGain.gain.setTargetAtTime(0, actx.currentTime, 0.1);
     }
 
-    if (isNight && state.power) {
-      const grad = rCtx.createLinearGradient(w * 0.5, h, w * 0.5, horizon);
-      grad.addColorStop(0, 'rgba(254, 249, 195, 0.25)');
+    // Draw Road
+    const w = canvas.width, h = canvas.height, hz = h * 0.38;
+    ctx.fillStyle = '#050811'; ctx.fillRect(0, 0, w, hz);
+    ctx.fillStyle = '#0e131b'; ctx.fillRect(0, hz, w, h - hz);
+    ctx.fillStyle = '#18202c';
+    ctx.beginPath();
+    ctx.moveTo(w * 0.44, hz); ctx.lineTo(w * 0.56, hz);
+    ctx.lineTo(w * 1.1, h); ctx.lineTo(-w * 0.1, h);
+    ctx.closePath(); ctx.fill();
+
+    st.roadY = (st.roadY + st.speed * dt * 2.4) % 70;
+    ctx.strokeStyle = '#e2e8f0'; ctx.lineWidth = 4;
+    for (let i = 0; i < 9; i++) {
+      const t = ((i * 70 + st.roadY) % 630) / 630;
+      const y = hz + Math.pow(t, 1.75) * (h - hz);
+      const x = w * 0.5 + st.steer * 2.2 * (1 - t);
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y + 7 + t * 22); ctx.stroke();
+    }
+
+    if (st.power) {
+      const grad = ctx.createLinearGradient(w * 0.5, h, w * 0.5, hz);
+      grad.addColorStop(0, 'rgba(254, 249, 195, 0.18)');
       grad.addColorStop(1, 'rgba(254, 249, 195, 0)');
-      rCtx.fillStyle = grad;
-      rCtx.beginPath();
-      rCtx.moveTo(w * 0.15, h); rCtx.lineTo(w * 0.85, h);
-      rCtx.lineTo(w * 0.62, horizon); rCtx.lineTo(w * 0.38, horizon);
-      rCtx.closePath(); rCtx.fill();
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.moveTo(w * 0.1, h); ctx.lineTo(w * 0.9, h);
+      ctx.lineTo(w * 0.62, hz); ctx.lineTo(w * 0.38, hz);
+      ctx.closePath(); ctx.fill();
     }
 
-    const blinkOn = Math.sin(state.blinkPhase) > 0;
-    if (blinkOn && state.signal !== 'off') {
-      rCtx.fillStyle = '#f59e0b';
-      if (state.signal === 'left' || state.signal === 'hazard') rCtx.fillRect(18, h - 42, 46, 16);
-      if (state.signal === 'right' || state.signal === 'hazard') rCtx.fillRect(w - 64, h - 42, 46, 16);
-    }
-
-    if (state.view === 'cockpit') {
-      rCtx.fillStyle = '#0b0e14';
-      rCtx.beginPath();
-      rCtx.moveTo(0, h); rCtx.lineTo(0, h * 0.76);
-      rCtx.quadraticCurveTo(w * 0.5, h * 0.68, w, h * 0.76);
-      rCtx.lineTo(w, h); rCtx.closePath(); rCtx.fill();
-      // Subtle car hood accent line using selected car color
-      rCtx.fillStyle = car.color;
-      rCtx.fillRect(w * 0.28, h * 0.745, w * 0.44, 3);
-    }
+    requestAnimationFrame(loop);
   }
-
-  function drawCluster(car) {
-    const w = clusterCanvas.width, h = clusterCanvas.height;
-    cCtx.clearRect(0, 0, w, h);
-    cCtx.fillStyle = '#0b0e14'; cCtx.fillRect(0, 0, w, h);
-
-    const speedDisp = state.unit === 'mph' ? state.speed * 0.621371 : state.speed;
-    const maxDisp = state.unit === 'mph' ? Math.round(car.maxSpeed * 0.621371) : car.maxSpeed;
-
-    const cx = w * 0.52, cy = h * 0.58, r = 82;
-    cCtx.strokeStyle = '#263042'; cCtx.lineWidth = 12;
-    cCtx.beginPath(); cCtx.arc(cx, cy, r, Math.PI * 0.75, Math.PI * 2.25); cCtx.stroke();
-
-    const frac = Math.min(1, Math.abs(speedDisp) / maxDisp);
-    cCtx.strokeStyle = state.mode === 'SPORT' ? '#ef4444' : '#3b82f6';
-    cCtx.beginPath(); cCtx.arc(cx, cy, r, Math.PI * 0.75, Math.PI * (0.75 + frac * 1.5)); cCtx.stroke();
-
-    cCtx.fillStyle = '#eef2f7'; cCtx.font = '800 34px system-ui'; cCtx.textAlign = 'center';
-    cCtx.fillText(Math.round(speedDisp), cx, cy + 8);
-    cCtx.font = '600 12px system-ui'; cCtx.fillStyle = '#9aa6b8';
-    cCtx.fillText(state.unit.toUpperCase(), cx, cy + 28);
-
-    const rx = 74, ry = h * 0.62, rr = 48;
-    cCtx.strokeStyle = '#263042'; cCtx.lineWidth = 8;
-    cCtx.beginPath(); cCtx.arc(rx, ry, rr, Math.PI * 0.75, Math.PI * 2.25); cCtx.stroke();
-    const rFrac = Math.min(1, state.rpm / car.redline);
-    cCtx.strokeStyle = rFrac > 0.84 ? '#ef4444' : '#22c55e';
-    cCtx.beginPath(); cCtx.arc(rx, ry, rr, Math.PI * 0.75, Math.PI * (0.75 + rFrac * 1.5)); cCtx.stroke();
-    cCtx.fillStyle = '#eef2f7'; cCtx.font = '700 13px system-ui';
-    cCtx.fillText((state.rpm / 1000).toFixed(1), rx, ry + 5);
-    cCtx.font = '600 10px system-ui'; cCtx.fillStyle = '#9aa6b8';
-    cCtx.fillText('x1000 RPM', rx, ry + 20);
-
-    cCtx.textAlign = 'right';
-    cCtx.fillStyle = state.mode === 'SPORT' ? '#ef4444' : '#eef2f7';
-    cCtx.font = '800 16px system-ui';
-    cCtx.fillText(`${state.gear} · ${state.mode}`, w - 14, 34);
-    cCtx.fillStyle = '#9aa6b8'; cCtx.font = '600 12px system-ui';
-    cCtx.fillText(`Fuel: ${state.fuel.toFixed(0)} L`, w - 14, 60);
-    cCtx.fillText(`Temp: ${state.coolant.toFixed(0)} °C`, w - 14, 80);
-    cCtx.fillText(`Boost: ${state.boost.toFixed(2)} bar`, w - 14, 100);
-    cCtx.fillText(`ODO: ${state.odometer.toFixed(1)} km`, w - 14, 120);
-  }
-
-  function drawTelemetry(car) {
-    $('telemetryBox').textContent =
-`Car        : ${car.name} (${car.power} HP · ${car.soundType.toUpperCase()})
-Power      : ${state.power ? 'ON (READY)' : 'OFF'}
-Gear       : ${state.gear}   |   Mode: ${state.mode}
-ECU Tune   : ${state.ecu}x  |   Turbo: ${state.turboBar} bar (Boost: ${state.boost.toFixed(2)})
-Speed      : ${state.speed.toFixed(1)} km/h (Max: ${car.maxSpeed})
-RPM        : ${Math.round(state.rpm)} / ${car.redline} rpm
-Pedals     : Accel ${Math.round(state.accel)}% | Brake ${Math.round(state.brake)}%
-Steering   : ${state.steer.toFixed(1)}°
-Signal     : ${state.signal} | Lights: ${state.lights}`;
-  }
-
-  requestAnimationFrame(tick);
+  requestAnimationFrame(loop);
 })();
 </script>
 </body>
